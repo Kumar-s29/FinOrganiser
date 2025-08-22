@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { google, gmail_v1 } from 'googleapis';
 import { AuthService } from '../auth/auth.service';
+import { ConfigService } from '@nestjs/config';
 
 @Injectable()
 export class GmailService {
@@ -27,8 +28,8 @@ export class GmailService {
 
   async searchInvoiceMessages(): Promise<string[]> {
     // Idempotency: avoid already-processed items by excluding the label
-    const query =
-      'newer_than:365d (invoice OR receipt OR bill) -label:ProcessedInvoices';
+
+    const query = 'newer_than:365d -label:ProcessedInvoices';
     const resp = await this.gmail.users.messages.list({
       userId: 'me',
       q: query,
@@ -49,6 +50,14 @@ export class GmailService {
     });
   }
 
+  async applyLabel(messageId: string, labelName: string) {
+    const id = await this.getOrCreateLabel(labelName);
+    await this.gmail.users.messages.modify({
+      userId: 'me',
+      id: messageId,
+      requestBody: { addLabelIds: [id] },
+    });
+  }
   async labelAsProcessed(messageId: string) {
     const labelId = await this.getOrCreateLabel('ProcessedInvoices');
     await this.gmail.users.messages.modify({
